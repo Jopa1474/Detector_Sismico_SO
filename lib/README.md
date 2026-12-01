@@ -5,10 +5,14 @@ La aplicación incluye [seismic.h](../include/seismic.h) y enlaza con la bibliot
 Los registros binarios de lectura y los comandos del driver se definen en
 [seismic_ioctl.h](../include/seismic_ioctl.h).
 
+## Contratos
 ## Compilar y probar
 
-Ejecutá estos comandos desde la raíz del proyecto en Linux. Se requiere un
-compilador de C, GNU Make y binutils.
+- **Lo que la biblioteca ofrece:** [`include/seismic.h`](../include/seismic.h)
+  (`seismic_open`, `seismic_read_sample`, `seismic_set_servo`, `seismic_set_alarm`,
+  `seismic_get_status`, `seismic_close`).
+- **Cómo habla con el driver:** [`include/seismic_ioctl.h`](../include/seismic_ioctl.h)
+  (formato de `read()` y comandos `ioctl`).
 
 ```sh
 make -C lib             # genera lib/libseismic.a
