@@ -1,105 +1,165 @@
 /*
- * preprocess.c — Preprocesamiento de la señal en el coordinador.
+ * preprocess.c — Calibración inicial y filtro pasabanda en el coordinador.
  *
- * Por cada eje, en este orden:
- *   1. Componente estático: se resta un promedio móvil exponencial muy lento
- *      (gravedad, inclinación del sensor y offset de calibración). Se inicializa
- *      con la primera muestra, así el filtro siguiente no ve un "escalón" de 1 g
- *      al arrancar (que provocaría una falsa detección los primeros segundos).
- *   2. Pasa-altos Butterworth de 2.º orden a 0.5 Hz: quita derivas lentas.
- *   3. Pasa-bajos Butterworth de 2.º orden a 20 Hz: quita ruido de alta frecuencia.
+ * Se replica el procedimiento del firmware Arduino detector_sismos.ino:
+ *   1. Promedia 300 muestras quietas para obtener baseline X/Y/Z.
+ *   2. Comprueba que el rango min-max no supere 600 cuentas por eje.
+ *   3. Resta el baseline a cada muestra posterior.
+ *   4. Aplica el mismo filtro IIR de primer orden pasa-altos (0.5 Hz) seguido
+ *      del pasa-bajos (20 Hz), con frecuencia de muestreo de FS_HZ.
  *
- * Los filtros son "biquads" (IIR de 2.º orden) con coeficientes del
- * Audio EQ Cookbook (R. Bristow-Johnson), forma directa II transpuesta.
- * Ecuación:  y[n] = b0*x[n] + b1*x[n-1] + b2*x[n-2] - a1*y[n-1] - a2*y[n-2]
+ * IMPORTANTE:
+ * sample_t ya contiene aceleración en g (la conversión raw/8192 se realiza en
+ * lib/seismic.c). Por eso los offsets y el filtrado aquí también trabajan en g;
+ * no se vuelve a dividir entre 8192.
+ *
+ * El antiguo sketch esperaba 1200 ms antes de calibrar porque allí el sensor y
+ * el servo acababan de inicializarse. En esta arquitectura el firmware inicializa
+ * el MPU antes de transmitir, y source_open() inicia una sesión nueva vaciando
+ * la FIFO. No se añade una espera artificial que dejaría muestras antiguas
+ * acumulándose mientras el coordinador duerme.
  */
 #include "preprocess.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
+#define CALIBRATION_SAMPLES       300U
+#define ACCEL_LSB_PER_G           8192.0f
+#define CALIBRATION_SPAN_COUNTS   600.0f
 
-#define F_LOW   0.5      /* Hz, corte del pasa-altos */
-#define F_HIGH  20.0     /* Hz, corte del pasa-bajos */
-#define Q_BUTTER 0.70710678118654752   /* 1/sqrt(2): respuesta Butterworth (plana) */
-#define ALPHA   0.005    /* promedio móvil: sigue cambios de ~2 s o más lentos */
+#define HP_CUTOFF_HZ              0.5f
+#define LP_CUTOFF_HZ              20.0f
+#define PI_F                      3.14159265f
+
+/* Coeficientes idénticos a los del sketch Arduino anterior. */
+#define HP_ALPHA (1.0f / (1.0f + (2.0f * PI_F * HP_CUTOFF_HZ / (float)FS_HZ)))
+#define LP_RATIO (2.0f * PI_F * LP_CUTOFF_HZ / (float)FS_HZ)
+#define LP_ALPHA (LP_RATIO / (1.0f + LP_RATIO))
 
 typedef struct {
-    double b0, b1, b2, a1, a2;  /* coeficientes normalizados (a0 = 1) */
-    double z1, z2;              /* estado interno */
-} biquad_t;
+    float previous_input;
+    float previous_high_pass;
+    float previous_low_pass;
+} axis_filter_t;
 
-typedef struct {
-    double   mean;              /* componente estático */
-    biquad_t hp, lp;
-} axis_t;
+static double sums[3];
+static float minimums[3];
+static float maximums[3];
+static float baseline[3];
+static unsigned int calibration_count;
+static int calibrated;
+static axis_filter_t filters[3];
 
-static axis_t axes[3];
-static int    started;
-
-static void biquad_design(biquad_t *f, int highpass, double fc)
+static void reset_filters(void)
 {
-    double w0 = 2.0 * M_PI * fc / FS_HZ;
-    double c = cos(w0), alpha = sin(w0) / (2.0 * Q_BUTTER);
-    double a0 = 1.0 + alpha;
+    memset(filters, 0, sizeof filters);
+}
 
-    if (highpass) {
-        f->b0 =  (1.0 + c) / 2.0;
-        f->b1 = -(1.0 + c);
-        f->b2 =  (1.0 + c) / 2.0;
-    } else {
-        f->b0 = (1.0 - c) / 2.0;
-        f->b1 =  1.0 - c;
-        f->b2 = (1.0 - c) / 2.0;
+static float band_pass(float input, axis_filter_t *filter)
+{
+    float high_pass = HP_ALPHA *
+        (filter->previous_high_pass + input - filter->previous_input);
+
+    filter->previous_input = input;
+    filter->previous_high_pass = high_pass;
+
+    float low_pass = LP_ALPHA * high_pass +
+        (1.0f - LP_ALPHA) * filter->previous_low_pass;
+
+    filter->previous_low_pass = low_pass;
+    return low_pass;
+}
+
+static void report_calibration(void)
+{
+    const char *axis_names[3] = {"X", "Y", "Z"};
+    float spans_counts[3];
+    int unstable = 0;
+
+    fprintf(stderr, "\n[preprocess] calibracion inicial completada (%u muestras)\n",
+            CALIBRATION_SAMPLES);
+
+    for (int i = 0; i < 3; ++i) {
+        spans_counts[i] = (maximums[i] - minimums[i]) * ACCEL_LSB_PER_G;
+        fprintf(stderr,
+                "[preprocess] eje %s: offset=%+.6f g (%+.1f cuentas), rango=%.1f cuentas\n",
+                axis_names[i], baseline[i], baseline[i] * ACCEL_LSB_PER_G,
+                spans_counts[i]);
+
+        if (spans_counts[i] > CALIBRATION_SPAN_COUNTS)
+            unstable = 1;
     }
-    f->a1 = -2.0 * c;
-    f->a2 = 1.0 - alpha;
 
-    f->b0 /= a0; f->b1 /= a0; f->b2 /= a0;
-    f->a1 /= a0; f->a2 /= a0;
-    f->z1 = f->z2 = 0.0;
-}
+    if (unstable) {
+        fprintf(stderr,
+                "[preprocess] ADVERTENCIA: el rango de calibracion supero %.0f cuentas en al menos un eje; "
+                "se conservaron los offsets calculados.\n",
+                CALIBRATION_SPAN_COUNTS);
+    }
 
-static double biquad_step(biquad_t *f, double x)
-{
-    double y = f->b0 * x + f->z1;
-    f->z1 = f->b1 * x - f->a1 * y + f->z2;
-    f->z2 = f->b2 * x - f->a2 * y;
-    return y;
-}
-
-static float process_axis(axis_t *ax, float raw)
-{
-    ax->mean += ALPHA * (raw - ax->mean);
-    double x = raw - ax->mean;
-    x = biquad_step(&ax->hp, x);
-    x = biquad_step(&ax->lp, x);
-    return (float)x;
+    fprintf(stderr, "[preprocess] filtro IIR pasabanda: %.1f-%.1f Hz a %d Hz\n\n",
+            HP_CUTOFF_HZ, LP_CUTOFF_HZ, FS_HZ);
 }
 
 void preprocess_init(void)
 {
-    for (int i = 0; i < 3; i++) {
-        axes[i].mean = 0.0;
-        biquad_design(&axes[i].hp, 1, F_LOW);
-        biquad_design(&axes[i].lp, 0, F_HIGH);
-    }
-    started = 0;
+    memset(sums, 0, sizeof sums);
+    memset(baseline, 0, sizeof baseline);
+    memset(minimums, 0, sizeof minimums);
+    memset(maximums, 0, sizeof maximums);
+    calibration_count = 0;
+    calibrated = 0;
+    reset_filters();
+
+    fprintf(stderr,
+            "[preprocess] calibrando con %u muestras; mantenga el sensor fijo.\n",
+            CALIBRATION_SAMPLES);
 }
 
-void preprocess_sample(const sample_t *in, sample_t *out)
+int preprocess_sample(const sample_t *in, sample_t *out)
 {
-    if (!started) {
-        axes[0].mean = in->ax;
-        axes[1].mean = in->ay;
-        axes[2].mean = in->az;
-        started = 1;
+    if (!in || !out)
+        return -1;
+
+    const float values[3] = {in->ax, in->ay, in->az};
+
+    /* Las primeras 300 muestras se reservan exclusivamente para calibrar. */
+    if (!calibrated) {
+        if (calibration_count == 0) {
+            for (int i = 0; i < 3; ++i) {
+                minimums[i] = values[i];
+                maximums[i] = values[i];
+            }
+        }
+
+        for (int i = 0; i < 3; ++i) {
+            sums[i] += values[i];
+            if (values[i] < minimums[i]) minimums[i] = values[i];
+            if (values[i] > maximums[i]) maximums[i] = values[i];
+        }
+
+        calibration_count++;
+
+        if (calibration_count < CALIBRATION_SAMPLES)
+            return 0;
+
+        for (int i = 0; i < 3; ++i)
+            baseline[i] = (float)(sums[i] / (double)CALIBRATION_SAMPLES);
+
+        calibrated = 1;
+        reset_filters();
+        report_calibration();
+
+        /* Igual que calibrateAtRest(): la muestra 300 no entra a la ventana. */
+        return 0;
     }
 
     out->t_ms = in->t_ms;
-    out->ax = process_axis(&axes[0], in->ax);
-    out->ay = process_axis(&axes[1], in->ay);
-    out->az = process_axis(&axes[2], in->az);
+    out->ax = band_pass(in->ax - baseline[0], &filters[0]);
+    out->ay = band_pass(in->ay - baseline[1], &filters[1]);
+    out->az = band_pass(in->az - baseline[2], &filters[2]);
+
+    return 1;
 }
