@@ -71,63 +71,72 @@ static int control_out(struct usb_device *udev, u8 request, u16 value, u16 index
 }
 
 
-// Configurar el puerto serial a 115200, 8N1
-static int configure_ch340(struct usb_device *udev){
-
-    u8 version[2];
+// Configurar el puerto serial CH340G a 115200 baudios, 8N1.
+static int configure_ch340(struct usb_device *udev)
+{
+    u8 version[2] = {0};
     int ret;
-    u16 baud;
+    u16 baud = 0xCC03;
 
-    // Consultar la versión del chip
-    ret = usb_control_msg_recv(udev, 0, 0x5f,
+    /* 1. Consultar version del chip. */
+    ret = usb_control_msg_recv(
+        udev, 0, 0x5F,
         USB_TYPE_VENDOR | USB_RECIP_DEVICE | USB_DIR_IN,
-        0, 0, version, sizeof(version), 1000, GFP_KERNEL);
-
-    // Si falla la consulta, terminar
-    if (ret < 0)
-        return ret;
-
-    // Inicializar el puerto serial
-    ret = control_out(udev, 0x9a, 0x2518, 0);
+        0, 0, version, sizeof(version),
+        1000, GFP_KERNEL
+    );
 
     if (ret < 0)
         return ret;
 
-    // Divisor para trabajar a 115200 baudios
-    baud = 0xCC03;
+    pr_info("seismic_usb: version CH340G: 0x%02X\n",
+            version[0]);
 
-    // Algunas versiones del chip necesitan este ajuste
+    /* 2. Inicializar puerto serial. */
+    ret = control_out(udev, 0xA1, 0, 0);
+
+    if (ret < 0)
+        return ret;
+
+    /* 3. Preparar divisor para 115200 baudios. */
     if (version[0] > 0x27)
         baud |= 0x0080;
 
-    // Aplicar la velocidad configurada
     ret = control_out(udev, 0x9A, 0x1312, baud);
 
-    // Configurar 8 bits, sin paridad y un bit de parada
-    if (version[0] >= 0x30) {
+    if (ret < 0)
+        return ret;
 
+    /* 4. Configurar 8N1: RX habilitado, TX habilitado y 8 bits. */
+    if (version[0] >= 0x30) {
         ret = control_out(udev, 0x9A, 0x2518, 0x00C3);
 
         if (ret < 0)
             return ret;
     }
 
-    if (ret < 0)
-        return ret;
-
-    // Desactivar las señales DTR y RTS
+    /* 5. Desactivar DTR y RTS. */
     ret = control_out(udev, 0xA4, 0xFFFF, 0);
 
     if (ret < 0)
         return ret;
 
-    // Desactivar el control de flujo por hardware
+    /*
+     * 6. Desactivar control de flujo RTS/CTS.
+     * Registro FLOW_CTL = 0x27, valor = 0.
+     */
     ret = control_out(udev, 0x9A, 0x2727, 0);
 
-    if (ret < 0)
-        pr_warn("seismic_usb: no se pudo configurar flow control\n");
+    if (ret < 0) {
+        pr_err("seismic_usb: error desactivando flow control: %d\n",
+               ret);
+        return ret;
+    }
 
-    // Configuración terminada
+    pr_info(
+        "seismic_usb: CH340G configurado: 115200 baudios, 8N1, sin flow control\n"
+    );
+
     return 0;
 }
 
@@ -166,6 +175,11 @@ static bool receive_byte(struct seismic_usb_device *dev, u8 byte){
     // Revisar que el paquete tenga la cabecera correcta
     // y que el checksum coincida
     if (p[0] != 0xA5 || p[1] != 0x5A || checksum != p[9]) {
+
+        pr_warn_ratelimited(
+            "seismic_usb: paquete invalido: cabecera=%02X %02X, checksum recibido=%02X, esperado=%02X\n",
+            p[0], p[1], p[9], checksum
+        );
 
         // Si el paquete es incorrecto, descartar el primer byte
         // y mover los demás una posición hacia la izquierda
@@ -259,73 +273,99 @@ int seismic_usb_send(u8 command, u8 value){
 
 
 // Hilo que recibe datos continuamente
-static int usb_reader(void *arg){
 
-    // Obtener la información del dispositivo
+static int usb_reader(void *arg)
+{
     struct seismic_usb_device *dev = arg;
 
-    // Controlar cuándo enviar el siguiente heartbeat
     unsigned long next_heartbeat = jiffies;
-
-    // Guardar el momento en que llegó la última muestra
     unsigned long last_sample = jiffies;
+    unsigned long next_report = jiffies + HZ;
+
+    unsigned int bytes_window = 0;
+    unsigned int packets_window = 0;
 
     int actual, ret, i;
 
-    // Mantener el hilo activo hasta que se solicite detenerlo
     while (!kthread_should_stop()) {
 
-        // Reiniciar la cantidad de bytes recibidos
         actual = 0;
 
-        // Intentar recibir datos desde el Arduino
-        // Esperar como máximo 100 ms por cada lectura
-        ret = usb_bulk_msg(dev->udev,
+        ret = usb_bulk_msg(
+            dev->udev,
             usb_rcvbulkpipe(dev->udev, dev->ep_in),
-            dev->rx, dev->rx_size, &actual, 100);
+            dev->rx,
+            dev->rx_size,
+            &actual,
+            100
+        );
 
-        // Procesar los datos si la lectura fue correcta
-        // o si se agotó el tiempo de espera
         if (ret == 0 || ret == -ETIMEDOUT) {
 
-            // Recorrer todos los bytes recibidos
+            if (actual > 0)
+                bytes_window += actual;
+
             for (i = 0; i < actual; i++) {
 
-                // Intentar reconstruir un paquete con cada byte
-                if (receive_byte(dev, dev->rx[i]))
-
-                    // Actualizar el tiempo de la última muestra válida
+                if (receive_byte(dev, dev->rx[i])) {
                     last_sample = jiffies;
+                    packets_window++;
+                }
             }
 
         } else {
 
-            // Si ocurrió un error, descartar el paquete incompleto
-            dev->pos = 0;
+            pr_err_ratelimited(
+                "seismic_usb: error en lectura USB: ret=%d, actual=%d, endpoint=0x%02X\n",
+                ret, actual, dev->ep_in
+            );
 
-            // Esperar un poco antes de volver a leer
+            dev->pos = 0;
             msleep(100);
         }
 
-        // Enviar un heartbeat cada 500 ms si:
-        // Hay una sesión activa
-        // Ya se recibió al menos una muestra
-        // Llegaron muestras durante el último segundo
-        // Ya pasó el tiempo para enviar otro heartbeat
+        /*
+         * Heartbeat cada 500 ms durante una sesion activa.
+         */
         if (seismic_session_active() &&
             dev->has_seq &&
             time_before(jiffies, last_sample + HZ) &&
             time_after_eq(jiffies, next_heartbeat)) {
 
-            // Enviar el comando H al Arduino
-            seismic_usb_send('H', 0);
+            ret = seismic_usb_send('H', 0);
 
-            // Programar el siguiente heartbeat en 500 ms
+            if (ret < 0) {
+                pr_warn_ratelimited(
+                    "seismic_usb: error enviando heartbeat: %d\n",
+                    ret
+                );
+            }
+
             next_heartbeat = jiffies + msecs_to_jiffies(500);
+        }
+
+        /*
+         * Estadisticas temporales de recepcion.
+         */
+        if (time_after_eq(jiffies, next_report)) {
+
+            pr_info(
+                "seismic_usb: RX: %u bytes/s, %u paquetes validos/s, "
+                "has_seq=%d, pos=%d, rx_size=%d\n",
+                bytes_window,
+                packets_window,
+                dev->has_seq,
+                dev->pos,
+                dev->rx_size
+            );
+
+            bytes_window = 0;
+            packets_window = 0;
+
+            next_report = jiffies + HZ;
         }
     }
 
-    // El hilo terminó correctamente
     return 0;
 }
 
@@ -383,6 +423,15 @@ static int seismic_usb_probe(struct usb_interface *interface,
         ret = -ENODEV;
         goto error;
     }
+
+    pr_info(
+        "seismic_usb: endpoints: IN=0x%02X (%u bytes), "
+        "OUT=0x%02X (%u bytes)\n",
+        in->bEndpointAddress,
+        usb_endpoint_maxp(in),
+        out->bEndpointAddress,
+        usb_endpoint_maxp(out)
+    );
 
     // Reservar memoria para recibir los datos del USB
     dev->rx = kmalloc(dev->rx_size, GFP_KERNEL);

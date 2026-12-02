@@ -47,7 +47,7 @@
 
 #define SEISMIC_DEVICE_PATH     "/dev/seismic0"
 #define SEISMIC_RATE_HZ         100     /* muestras por segundo */
-#define SEISMIC_ACCEL_LSB_PER_G 16384   /* MPU-9250 configurado en ±2 g */
+#define SEISMIC_ACCEL_LSB_PER_G 8192   /* MPU-9250 configurado en ±4 g */
 #define SEISMIC_SERVO_MAX_DEG   180
 
 /* Una muestra, tal como la entrega read(). 16 bytes, sin relleno. */
