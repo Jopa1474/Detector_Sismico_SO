@@ -1,18 +1,25 @@
 /*
- * preprocess.h — Calibración, componente estático y filtro pasabanda.
+ * preprocess.h — Calibración inicial y filtro pasabanda de las muestras.
  * Responsable: Persona B.
+ *
+ * preprocess_sample():
+ *   1  = muestra calibrada y filtrada disponible en out.
+ *   0  = muestra consumida durante la calibración inicial (ignorar out).
+ *  -1  = argumentos inválidos.
  */
 #ifndef SEISMIC_PREPROCESS_H
 #define SEISMIC_PREPROCESS_H
 
 #include "common.h"
 
-/* Se llama una vez antes de procesar. */
+/* Reinicia la calibración y el estado de los filtros para una nueva sesión. */
 void preprocess_init(void);
 
-/* Recibe una muestra cruda y la deja calibrada y filtrada (0.5–20 Hz) en out.
- * Se llama muestra por muestra, en orden, así que puede guardar estado
- * (p. ej. los coeficientes y memoria de un filtro IIR). */
-void preprocess_sample(const sample_t *in, sample_t *out);
+/*
+ * Consume una muestra en g.
+ * Las primeras 300 muestras se usan para obtener el offset por eje y verificar
+ * estabilidad. A partir de la siguiente muestra, entrega señal filtrada.
+ */
+int preprocess_sample(const sample_t *in, sample_t *out);
 
 #endif

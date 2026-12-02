@@ -103,7 +103,7 @@ int seismic_get_status(seismic_status_t *out)
 void seismic_close(void)
 {
     if (device_fd < 0) return;
-    /* release() del driver apaga la alarma y devuelve el servo a cero. */
+    /* release() del driver apaga la alarma y devuelve el servo a 180 GRADOS. */
     close(device_fd);
     device_fd = -1;
 }

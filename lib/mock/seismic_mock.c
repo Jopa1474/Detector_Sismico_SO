@@ -137,7 +137,7 @@ void seismic_close(void)
 {
     if (!is_open) return;
     seismic_set_alarm(0);
-    seismic_set_servo(0);
+    seismic_set_servo(180);   /* reposo = nivel NORMAL */
     is_open = 0;
     fprintf(stderr, "[mock] dispositivo cerrado tras %llu muestras\n", (unsigned long long)n);
 }

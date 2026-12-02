@@ -46,7 +46,7 @@ El checksum es el XOR de SEQ y los seis bytes
 de aceleracion.
 
 Los valores son enteros de 16 bits little-endian.
-El acelerometro utiliza una escala de 16384 cuentas/g.
+El acelerometro utiliza una escala de 8192 cuentas/g (±4 g).
 
 Paquete driver -> Arduino:
 

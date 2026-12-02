@@ -45,8 +45,8 @@ static int probar_dispositivo(void)
         perror("seismic_set_alarm(0)");
         return EXIT_FAILURE;
     }
-    if (seismic_set_servo(0) < 0) {
-        perror("seismic_set_servo(0)");
+    if (seismic_set_servo(180) < 0) {
+        perror("seismic_set_servo(180)");
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

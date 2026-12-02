@@ -11,12 +11,10 @@
 #include <stdio.h>
 #include <string.h>
 
-/* El ángulo cambia ±1° por ventana solo por el ruido; sin esta zona muerta el
- * servo físico estaría vibrando todo el tiempo. Solo se mueve con cambios >= 3°
- * (o para volver a 0). */
+/* Evita movimientos pequeños del servo debidos a variaciones entre ventanas. */
 #define SERVO_DEADBAND_DEG 3
 
-static int last_servo = -1;   /* -1 = todavía no se ha enviado nada */
+static int last_servo = -1;
 static int last_alarm = -1;
 static unsigned long overruns;
 
@@ -28,7 +26,7 @@ int device_open(const char *path)
         if (errno == ENOENT)
             fprintf(stderr, "[source] ¿está cargado el driver? (sudo insmod seismic.ko)\n");
         else if (errno == EACCES)
-            fprintf(stderr, "[source] falta permiso sobre el dispositivo (sudo chmod 666 /dev/seismic0)\n");
+            fprintf(stderr, "[source] faltan permisos sobre /dev/seismic0; revise la regla udev y el grupo del usuario\n");
         else if (errno == EBUSY)
             fprintf(stderr, "[source] otro proceso tiene abierto el dispositivo\n");
         return -1;
@@ -48,10 +46,11 @@ int device_read(sample_t *s)
 {
     seismic_reading_t r;
     if (seismic_read_sample(&r) != 0) {
-        if (errno == EINTR) return 0;          /* señal: terminar ordenadamente */
+        if (errno == EINTR) return 0;
         fprintf(stderr, "[source] error leyendo el sensor: %s\n", strerror(errno));
         return -1;
     }
+
     if (r.overrun && (++overruns == 1 || overruns % 100 == 0))
         fprintf(stderr, "[source] aviso: el driver perdió muestras (%lu veces)\n", overruns);
 
@@ -64,20 +63,27 @@ int device_read(sample_t *s)
 
 void device_actuate(int servo_deg, int alarm)
 {
-    /* Solo se envía lo que cambió: evita una llamada al driver por ventana. */
+    /* Solo se envían cambios de posición relevantes y cambios de alarma. */
     int diff = servo_deg - last_servo;
     if (diff < 0) diff = -diff;
-    if (last_servo < 0 || diff >= SERVO_DEADBAND_DEG || (servo_deg == 0 && last_servo != 0)) {
-        if (seismic_set_servo(servo_deg) == 0) last_servo = servo_deg;
-        else fprintf(stderr, "[source] no se pudo mover el servo: %s\n", strerror(errno));
+
+    if (last_servo < 0 || diff >= SERVO_DEADBAND_DEG) {
+        if (seismic_set_servo(servo_deg) == 0)
+            last_servo = servo_deg;
+        else
+            fprintf(stderr, "[source] no se pudo mover el servo: %s\n", strerror(errno));
     }
+
     if (alarm != last_alarm) {
-        if (seismic_set_alarm(alarm) == 0) last_alarm = alarm;
-        else fprintf(stderr, "[source] no se pudo cambiar la alarma: %s\n", strerror(errno));
+        if (seismic_set_alarm(alarm) == 0)
+            last_alarm = alarm;
+        else
+            fprintf(stderr, "[source] no se pudo cambiar la alarma: %s\n", strerror(errno));
     }
 }
 
 void device_close(void)
 {
-    seismic_close();   /* apaga la alarma y lleva el servo a 0 */
+    /* release() del driver apaga la alarma y devuelve el servo a 180 grados. */
+    seismic_close();
 }

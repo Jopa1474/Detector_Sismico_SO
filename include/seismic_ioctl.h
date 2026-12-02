@@ -35,7 +35,7 @@
  *   - Comando desconocido   -> -ENOTTY.
  *
  *  release() (al cerrar el archivo, también si el proceso muere con Ctrl+C)
- *   - Apaga la alarma y lleva el servo a 0 grados. Así el buzzer nunca queda
+ *   - Apaga la alarma y lleva el servo a SEISMIC_SERVO_REST_DEG (reposo). Así el buzzer nunca queda
  *     sonando aunque el coordinador termine de golpe.
  * ------------------------------------------------------------------------------
  */
@@ -47,8 +47,9 @@
 
 #define SEISMIC_DEVICE_PATH     "/dev/seismic0"
 #define SEISMIC_RATE_HZ         100     /* muestras por segundo */
-#define SEISMIC_ACCEL_LSB_PER_G 16384   /* MPU-9250 configurado en ±2 g */
+#define SEISMIC_ACCEL_LSB_PER_G 8192   /* MPU-9250 configurado en ±4 g */
 #define SEISMIC_SERVO_MAX_DEG   180
+#define SEISMIC_SERVO_REST_DEG  180     /* reposo = nivel NORMAL (escala 180/135/90/45/0) */
 
 /* Una muestra, tal como la entrega read(). 16 bytes, sin relleno. */
 struct seismic_sample {

@@ -1,0 +1,62 @@
+make -C lib
+make[1]: se entra en el directorio '/home/jose-pablo/Detector_Sismico_SO/lib'
+make[1]: No se hace nada para 'all'.
+make[1]: se sale del directorio '/home/jose-pablo/Detector_Sismico_SO/lib'
+mpirun  -np 4 --oversubscribe bin/seismic_cluster /dev/seismic0 --key cluster.key --out results.csv --max-windows 40
+[nodo 1] listo en host 'jose-pablo-Yoga-7-15ITL5'
+[nodo 2] listo en host 'jose-pablo-Yoga-7-15ITL5'
+[nodo 3] listo en host 'jose-pablo-Yoga-7-15ITL5'
+[source] dispositivo abierto: 100 Hz, fuente MPU-9250
+[preprocess] calibrando con 300 muestras; mantenga el sensor fijo.
+
+[preprocess] calibracion inicial completada (300 muestras)
+[preprocess] eje X: offset=-0.033242 g (-272.3 cuentas), rango=55.0 cuentas
+[preprocess] eje Y: offset=+0.001331 g (+10.9 cuentas), rango=48.0 cuentas
+[preprocess] eje Z: offset=+1.762521 g (+14438.6 cuentas), rango=121.0 cuentas
+[preprocess] filtro IIR pasabanda: 0.5-20.0 Hz a 100 Hz
+
+[coord] procesando '/dev/seismic0' (ventanas de 200 muestras, avance 100) desde el sensor
+[w    1] t=   3.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.52Hz | RMS=0.1372g PGA=0.4105g | IAV= 91.5 MUY_ELEVADA servo=  0 grados alarma=OFF | 5.10 ms
+[w    2] t=   4.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.52Hz | RMS=0.2010g PGA=0.4105g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.13 ms
+[w    3] t=   5.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.52Hz | RMS=0.2130g PGA=0.4303g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.13 ms
+[w    4] t=   6.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.52Hz | RMS=0.2072g PGA=0.4657g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.13 ms
+[w    5] t=   7.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.91Hz | RMS=0.1383g PGA=0.4657g | IAV= 92.2 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.14 ms
+[w    6] t=   8.0s | STA/LTA= 0.00 trig=0 | f_dom=19.92Hz | RMS=0.0016g PGA=0.0035g | IAV=  1.0 NORMAL      servo=180 grados alarma=OFF | 0.11 ms
+[w    7] t=   9.0s | STA/LTA= 0.00 trig=0 | f_dom= 0.39Hz | RMS=0.0344g PGA=0.1591g | IAV= 23.0 BAJA        servo=135 grados alarma=OFF | 0.11 ms
+[w    8] t=  10.0s | STA/LTA= 0.00 trig=0 | f_dom= 3.52Hz | RMS=0.0430g PGA=0.1923g | IAV= 28.7 BAJA        servo=135 grados alarma=OFF | 0.12 ms
+[w    9] t=  11.0s | STA/LTA= 0.04 trig=0 | f_dom= 5.86Hz | RMS=0.0319g PGA=0.1923g | IAV= 21.3 BAJA        servo=135 grados alarma=OFF | 0.13 ms
+[w   10] t=  12.0s | STA/LTA= 0.24 trig=0 | f_dom= 3.12Hz | RMS=0.0451g PGA=0.1297g | IAV= 30.1 BAJA        servo=135 grados alarma=OFF | 0.12 ms
+[w   11] t=  13.0s | STA/LTA= 0.75 trig=0 | f_dom= 9.77Hz | RMS=0.0790g PGA=0.2349g | IAV= 52.7 MODERADA    servo= 90 grados alarma=OFF | 0.13 ms
+[w   12] t=  14.0s | STA/LTA= 2.85 trig=0 | f_dom= 3.52Hz | RMS=0.1521g PGA=0.4607g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.12 ms
+[w   13] t=  15.0s | STA/LTA=10.87 trig=1 | f_dom= 3.52Hz | RMS=0.3811g PGA=1.0385g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.13 ms
+[w   14] t=  16.0s | STA/LTA=10.97 trig=1 | f_dom= 3.91Hz | RMS=0.6128g PGA=1.1060g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.12 ms
+[w   15] t=  17.0s | STA/LTA= 6.81 trig=1 | f_dom= 4.30Hz | RMS=0.5637g PGA=1.1060g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.18 ms
+[w   16] t=  18.0s | STA/LTA= 0.02 trig=0 | f_dom= 4.30Hz | RMS=0.2625g PGA=1.0441g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.17 ms
+[w   17] t=  19.0s | STA/LTA= 0.00 trig=0 | f_dom= 0.39Hz | RMS=0.0020g PGA=0.0064g | IAV=  1.4 NORMAL      servo=180 grados alarma=ON  | 0.12 ms
+[w   18] t=  20.0s | STA/LTA= 0.02 trig=0 | f_dom= 0.39Hz | RMS=0.0240g PGA=0.1503g | IAV= 16.0 NORMAL      servo=180 grados alarma=OFF | 0.11 ms
+[w   19] t=  21.0s | STA/LTA= 0.18 trig=0 | f_dom= 3.12Hz | RMS=0.0850g PGA=0.3135g | IAV= 56.7 MODERADA    servo= 90 grados alarma=OFF | 0.09 ms
+[w   20] t=  22.0s | STA/LTA= 0.13 trig=0 | f_dom= 3.12Hz | RMS=0.1018g PGA=0.3135g | IAV= 67.9 ELEVADA     servo= 45 grados alarma=OFF | 0.13 ms
+[w   21] t=  23.0s | STA/LTA= 0.06 trig=0 | f_dom= 3.12Hz | RMS=0.0736g PGA=0.1806g | IAV= 49.1 MODERADA    servo= 90 grados alarma=OFF | 0.14 ms
+[w   22] t=  24.0s | STA/LTA= 0.07 trig=0 | f_dom= 3.12Hz | RMS=0.0657g PGA=0.1756g | IAV= 43.8 MODERADA    servo= 90 grados alarma=OFF | 0.13 ms
+[w   23] t=  25.0s | STA/LTA= 0.50 trig=0 | f_dom= 3.52Hz | RMS=0.1240g PGA=0.3405g | IAV= 82.6 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.10 ms
+[w   24] t=  26.0s | STA/LTA= 0.72 trig=0 | f_dom= 3.52Hz | RMS=0.1503g PGA=0.3628g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.14 ms
+[w   25] t=  27.0s | STA/LTA= 0.38 trig=0 | f_dom= 3.12Hz | RMS=0.1051g PGA=0.3628g | IAV= 70.1 ELEVADA     servo= 45 grados alarma=OFF | 0.12 ms
+[w   26] t=  28.0s | STA/LTA= 0.54 trig=0 | f_dom=10.16Hz | RMS=0.0548g PGA=0.1446g | IAV= 36.5 BAJA        servo=135 grados alarma=OFF | 0.12 ms
+[w   27] t=  29.0s | STA/LTA= 0.71 trig=0 | f_dom= 3.52Hz | RMS=0.0616g PGA=0.1599g | IAV= 41.1 MODERADA    servo= 90 grados alarma=OFF | 0.10 ms
+[w   28] t=  30.0s | STA/LTA= 0.57 trig=0 | f_dom= 3.52Hz | RMS=0.0515g PGA=0.1599g | IAV= 34.3 BAJA        servo=135 grados alarma=OFF | 0.10 ms
+[w   29] t=  31.0s | STA/LTA= 0.13 trig=0 | f_dom= 3.12Hz | RMS=0.0317g PGA=0.1041g | IAV= 21.1 BAJA        servo=135 grados alarma=OFF | 0.13 ms
+[w   30] t=  32.0s | STA/LTA= 0.16 trig=0 | f_dom= 3.12Hz | RMS=0.0272g PGA=0.0757g | IAV= 18.2 NORMAL      servo=180 grados alarma=OFF | 0.11 ms
+[w   31] t=  33.0s | STA/LTA= 3.18 trig=1 | f_dom= 3.12Hz | RMS=0.0818g PGA=0.4189g | IAV= 54.5 MODERADA    servo= 90 grados alarma=OFF | 0.11 ms
+[w   32] t=  34.0s | STA/LTA=12.41 trig=1 | f_dom= 4.30Hz | RMS=0.3933g PGA=0.9154g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.13 ms
+[w   33] t=  35.0s | STA/LTA= 9.74 trig=1 | f_dom= 4.30Hz | RMS=0.4610g PGA=0.9947g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.14 ms
+[w   34] t=  36.0s | STA/LTA= 0.02 trig=0 | f_dom= 4.30Hz | RMS=0.2537g PGA=0.9947g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.11 ms
+[w   35] t=  37.0s | STA/LTA= 0.04 trig=0 | f_dom= 5.08Hz | RMS=0.0259g PGA=0.1037g | IAV= 17.3 NORMAL      servo=180 grados alarma=ON  | 0.09 ms
+[w   36] t=  38.0s | STA/LTA= 0.06 trig=0 | f_dom= 4.30Hz | RMS=0.0364g PGA=0.1212g | IAV= 24.3 BAJA        servo=135 grados alarma=OFF | 0.13 ms
+[w   37] t=  39.0s | STA/LTA= 0.05 trig=0 | f_dom= 6.64Hz | RMS=0.0400g PGA=0.1212g | IAV= 26.7 BAJA        servo=135 grados alarma=OFF | 0.11 ms
+[w   38] t=  40.0s | STA/LTA= 0.18 trig=0 | f_dom= 2.34Hz | RMS=0.0563g PGA=0.1607g | IAV= 37.5 BAJA        servo=135 grados alarma=OFF | 0.13 ms
+[w   39] t=  41.0s | STA/LTA= 5.87 trig=1 | f_dom= 3.91Hz | RMS=0.4071g PGA=1.0032g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=OFF | 0.12 ms
+[w   40] t=  42.0s | STA/LTA= 5.30 trig=1 | f_dom= 4.30Hz | RMS=0.5873g PGA=1.0102g | IAV=100.0 MUY_ELEVADA servo=  0 grados alarma=ON  | 0.13 ms
+[coord] fin: 40 ventanas procesadas
+[nodo 3] fin: 40 ventanas procesadas
+[nodo 2] fin: 40 ventanas procesadas
+[nodo 1] fin: 40 ventanas procesadas

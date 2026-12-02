@@ -54,7 +54,7 @@ int  seismic_set_alarm(int on);
 /* Consulta el estado del driver. */
 int  seismic_get_status(seismic_status_t *out);
 
-/* Apaga la alarma, pone el servo en 0 y cierra el dispositivo. */
+/* Apaga la alarma, pone el servo en reposo (180) y cierra el dispositivo. */
 void seismic_close(void);
 
 #ifdef __cplusplus
