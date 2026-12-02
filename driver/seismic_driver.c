@@ -68,7 +68,8 @@ void seismic_push_sample(struct seismic_sample *sample){
 
     // Ignorar los datos si no esta conectado el Arduino
     // En modo simulacion no se necesita una conexion
-    if (!simulate && !hardware_connected) {
+    if (!device_opened || session_dead ||
+        (!simulate && !hardware_connected)) {
         spin_unlock_irqrestore(&fifo_lock, flags);
         return;
     }
@@ -291,6 +292,9 @@ static int seismic_open(struct inode *inode, struct file *file){
     head = 0;
     tail = 0;
     fifo_count = 0;
+
+    samples_total = 0;
+    samples_dropped = 0;
 
     spin_unlock_irqrestore(&fifo_lock, flags);
 
@@ -526,7 +530,7 @@ static int seismic_release(
         pr_warn("seismic: no se pudo apagar la alarma\n");
 
     // Regresar el servo a 0 grados
-    if (set_servo(0) < 0)
+    if (set_servo(180) < 0)
         pr_warn("seismic: no se pudo reiniciar el servo\n");
 
     spin_lock_irqsave(&fifo_lock, flags);
@@ -606,7 +610,7 @@ static int __init seismic_init(void){
     samples_dropped = 0;
 
     // Inicializar el estado de los actuadores
-    servo_deg = 0;
+    servo_deg = 180;
     alarm_on = 0;
 
     // Inicializar el estado de la conexion y la sesion
@@ -673,13 +677,13 @@ static void __exit seismic_exit(void){
 
         // Reiniciar el estado de los actuadores
         set_alarm(0);
-        set_servo(0);
+        set_servo(180);
 
     } else {
 
         // Dejar los actuadores en reposo antes de cerrar la conexion
         set_alarm(0);
-        set_servo(0);
+        set_servo(180);
 
         // Eliminar el driver USB y liberar sus recursos
         seismic_usb_stop();
