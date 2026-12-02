@@ -1,0 +1,13 @@
+Prueba de lib/test_seismic.c enlazado con lib/libseismic.a
+QEMU x86_64, Linux 6.18.65-1-cachyos-lts
+Driver de feature/driver (1e2c1d3), simulate=1, /dev/seismic0
+
+Fuente simulada, 100 Hz, 4 muestras tomadas, 0 descartadas
+0 ms  ax=-0.0015 g  ay=-0.0003 g  az= 0.9984 g  overrun=0
+10 ms  ax= 0.0019 g  ay= 0.0009 g  az= 0.9987 g  overrun=0
+20 ms  ax= 0.0009 g  ay=-0.0002 g  az= 0.9986 g  overrun=0
+30 ms  ax= 0.0014 g  ay=-0.0016 g  az= 1.0012 g  overrun=0
+40 ms  ax= 0.0020 g  ay= 0.0007 g  az= 0.9990 g  overrun=0
+Prueba de actuadores: servo a 45 grados y alarma durante medio segundo.
+TEST_SEISMIC_EXIT=0
+[    4.139816] reboot: Power down
