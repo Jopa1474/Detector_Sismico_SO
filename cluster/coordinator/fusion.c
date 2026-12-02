@@ -7,7 +7,7 @@
  */
 #include "fusion.h"
 
-#define RMS_REF        0.05f
+#define RMS_REF        0.15f
 #define ALARM_ON_IAV   40.0f
 #define ALARM_OFF_IAV  25.0f
 #define PERSIST        2
