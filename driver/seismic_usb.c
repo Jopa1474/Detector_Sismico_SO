@@ -21,6 +21,11 @@
 
 #define USB_TIMEOUT 100
 
+// Líneas de control del CH340G (registro de modem, request 0xA4).
+// El chip las recibe INVERTIDAS: se envía ~(bits activos).
+#define CH340_DTR (1 << 5)
+#define CH340_RTS (1 << 6)
+
 // Información del dispositivo conectado
 struct seismic_usb_device {
 
@@ -115,15 +120,25 @@ static int configure_ch340(struct usb_device *udev)
             return ret;
     }
 
-    /* 5. Desactivar DTR y RTS. */
-    ret = control_out(udev, 0xA4, 0xFFFF, 0);
+    /*
+     * 5. Activar DTR y RTS, igual que hace el driver oficial ch341 al abrir
+     *    el puerto (por eso con ch341 + Python sí llegaban datos).
+     *
+     *    En el Arduino UNO, DTR va por un capacitor de 100 nF al pin RESET:
+     *    este flanco reinicia el ATmega328P, igual que al abrir el Monitor
+     *    Serie. Así el firmware arranca de nuevo con el MPU ya energizado.
+     *    El Arduino tarda ~1-2 s (bootloader + setup) en empezar a enviar;
+     *    receive_byte() descarta lo que no sea un paquete válido.
+     */
+    ret = control_out(udev, 0xA4, (u16)~(CH340_DTR | CH340_RTS), 0);
 
     if (ret < 0)
         return ret;
 
     /*
      * 6. Desactivar control de flujo RTS/CTS.
-     * Registro FLOW_CTL = 0x27, valor = 0.
+     * Registro FLOW_CTL = 0x27, valor = 0. El driver oficial ch341 hace la
+     * misma escritura en ch341_set_flow_control() al abrir el puerto.
      */
     ret = control_out(udev, 0x9A, 0x2727, 0);
 

@@ -449,6 +449,11 @@ static uint32_t nextSampleUs = 0;
 
 void setup()
 {
+    // Dar tiempo a que el MPU-9255 termine de arrancar cuando todo se
+    // energiza a la vez (al conectar el USB). Sin esto, findMPU() podía fallar
+    // y el firmware quedaba en fatalBlink() sin enviar nada.
+    delay(300);
+
     pinMode(LED_BUILTIN, OUTPUT);
     digitalWrite(LED_BUILTIN, LOW);
 
@@ -467,9 +472,18 @@ void setup()
     digitalWrite(SDA, LOW);
     digitalWrite(SCL, LOW);
     Wire.setClock(100000UL);
+#if defined(WIRE_HAS_TIMEOUT)
+    // Evita que un bus I2C trabado congele el firmware para siempre.
+    Wire.setWireTimeout(25000UL, true);
+#endif
 
-    if (!findMPU()) {
-        fatalBlink(1); // No se encontro el sensor I2C.
+    // Reintentar durante ~2 s antes de rendirse.
+    uint8_t attempts = 0;
+    while (!findMPU()) {
+        if (++attempts >= 20) {
+            fatalBlink(1); // No se encontro el sensor I2C.
+        }
+        delay(100);
     }
 
     uint8_t whoAmI = 0;
@@ -481,8 +495,12 @@ void setup()
         fatalBlink(3); // Identificador no compatible.
     }
 
-    if (!initializeMPU()) {
-        fatalBlink(4); // Fallo al configurar el acelerometro.
+    attempts = 0;
+    while (!initializeMPU()) {
+        if (++attempts >= 5) {
+            fatalBlink(4); // Fallo al configurar el acelerometro.
+        }
+        delay(100);
     }
 
     nextSampleUs = micros() + SAMPLE_PERIOD_US;
